@@ -1,6 +1,6 @@
 # Log Falı
 
-Hatayı yapıştır, fincanı kapat, kaderine bak.
+Hatayı yapıştır, fincanı kapat, kaderine bak: **https://log-fali.wynfirdolf.com/**
 
 Log Falı, yapıştırdığın hata mesajına kahve falı bakar. Üstte komik bir yorum, altında işine yarayacak gerçek bir ipucu verir.
 
