@@ -241,6 +241,8 @@ test('çok uzun log donmaz, baştaki ve sondaki hata bulunur', () => {
 });
 
 test('sayfa kendi kendine yeter: ağ, kayıt ve HTML basma yok', () => {
+  // Tek dış bağlantı yapanın imzası
+  assert.deepEqual(html.match(/href="https?:[^"]*"/g), ['href="https://github.com/wynfirdolf"']);
   assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none'/);
   assert.doesNotMatch(html, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|indexedDB|document\.cookie/);
   assert.doesNotMatch(html, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|<link|<img|\ssrc=|@import/);

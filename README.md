@@ -66,6 +66,10 @@ Node.js yalnızca testler için gerekir. Proje klasöründe:
 node --test
 ```
 
+## Yapan
+
+[github.com/wynfirdolf](https://github.com/wynfirdolf)
+
 ## Lisans
 
 [MIT](LICENSE)

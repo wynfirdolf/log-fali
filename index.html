@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Ağ isteğini tarayıcı düzeyinde de kapatır: "Log bu sayfadan çıkmaz" sözünün kilidi. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="author" content="wynfirdolf">
 <title>Log Falı</title>
 <style>
 :root {
@@ -50,8 +51,10 @@ h1, h2, h3, p { margin: 0; }
   gap: 12px;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 24px 16px 32px;
 }
+.imza { padding: 0 16px 20px; text-align: center; font-weight: 600; }
+.imza a { display: inline-block; padding: 10px 4px; color: var(--cini-koyu); }
 h1 {
   font: 800 clamp(3.25rem, 9vw, 6.5rem)/.95 var(--tabela);
   letter-spacing: -.02em;
@@ -243,6 +246,7 @@ button:hover { background: #E4E9F7; }
 
   <p class="gizli-metin" id="duyuru" role="status"></p>
 </main>
+<footer class="imza">Yapan: <a href="https://github.com/wynfirdolf" target="_blank" rel="noopener">github.com/wynfirdolf</a></footer>
 
 <script id="mantik">
 // Saf mantık: sayfaya dokunmaz. log-fali.test.js bu bloğu doğrudan çalıştırır.
