@@ -126,6 +126,22 @@ test('yaygın başka yazımlar', () => {
     ['net::ERR_CONNECTION_TIMED_OUT', 'zaman-asimi'],
     ['timeout of 1000ms exceeded', 'zaman-asimi'],
     ['Unable to allocate 7.45 GiB for an array', 'bellek'],
+    ['Connection timeout', 'zaman-asimi'],
+    ['504 Gateway Timeout', 'zaman-asimi'],
+    ['Error: request timeout', 'zaman-asimi'],
+    ['Timeout: 30s exceeded', 'zaman-asimi'],
+    ['Timeout 30000ms exceeded.', 'zaman-asimi'],
+    ['connect timed out (timeout=30s)', 'zaman-asimi'],
+    ['Zaman aşımı: 30 saniye içinde yanıt gelmedi', 'zaman-asimi'],
+    ['Zaman aşımı süresi doldu', 'zaman-asimi'],
+    ['context deadline exceeded', 'zaman-asimi'],
+    ['example.com sunucusunun IP adresi bulunamadı', 'dns'],
+    ['example.com sunucusunun IP adresi bulunamadı.\nDNS_PROBE_FINISHED_NXDOMAIN', 'dns'],
+    ['example.com sunucusunun DNS adresi bulunamadı', 'dns'],
+    ["*** dns.example.com can't find example.com: Non-existent domain", 'dns'],
+    ['Web adresi bulunamadı', 'bulunamadi'],
+    ['Uzak sunucu hata döndürdü: (403) Yasak', 'yetki-reddi'],
+    ['Uzak sunucu hata döndürdü: (404) Bulunamadı', 'bulunamadi'],
     ['net::ERR_NAME_NOT_RESOLVED', 'dns'],
     ['example.com bağlanmayı reddetti.', 'baglanti-reddi'],
     ["Access to the path 'C:\\veri' is denied.", 'yetki-reddi'],
@@ -147,6 +163,18 @@ test('yanlış alarm yok', () => {
     'user not found', 'Could not resolve dependency'
   ];
   for (const m of metinler) assert.equal(aile(m), null, m);
+});
+
+test('zaman aşımı ayarı hata sayılmaz, alttaki asıl hatayı gizlemez', () => {
+  const ayarlar = [
+    'timeout=30', 'timeout=30s', 'timeout: 5000ms', 'timeout: 5m', 'timeout: 1.5s', '"timeout": "30s"',
+    'connectionTimeout=30000ms', 'INFO request timeout=30s',
+    'zaman aşımı: 30', 'zaman aşımı: 30 sn', 'Zaman aşımı süresi: 30 sn', 'ZAMAN AŞIMI SÜRESİ = 30 SANİYE'
+  ];
+  for (const a of ayarlar) {
+    assert.equal(aile(a), null, a);
+    assert.equal(aile(a + '\nERROR ENOSPC: no space left on device'), 'disk-dolu', a);
+  }
 });
 
 test('birden çok hatada üstteki satır, aynı satırda neden kazanır', () => {

@@ -409,11 +409,15 @@ const LogFali = (function () {
       '^' + k + '$',
       '\\bhttp(?:/\\d(?:\\.\\d)?)?(?:[ _-]?(?:status|error|response|code|durum|hatasi|hata|kodu)){0,3}' + ayrac + k + '\\b',
       '\\b(?:status|(?:status|error|response|durum|hata|yanit)[ _-]?(?:code|kodu))' + ayrac + k + '\\b',
-      '\\b(?:error|hata|hatasi)' + ayrac + k + '(?=[ \\t]{0,3}(?:$|[^\\w \\t]|(?:on|at|for|from|while|when)\\b))',
+      '\\b(?:error|hata|hatasi|hata dondurdu)' + ayrac + k + '(?=[ \\t]{0,3}(?:$|[^\\w \\t]|(?:on|at|for|from|while|when)\\b))',
       '(?:^|[\\s("\'\\[>])' + k + '\\)?[ \\t:_-]{1,3}(?:error|hatasi)\\b(?! (?:messages?|lines?|logs?|entries))',
       '\\b(?:get|post|put|patch|delete|head|options) (?:/|https?:)\\S{0,500} ' + k + '\\b'
     ];
   };
+
+  // "timeout=30s" bir ayardır, hata değil. "timeout: 30s exceeded" ise hatadır.
+  const AYAR_DEGIL = '(?!(?: suresi)?["\']?[ \\t]{0,3}[:=][ \\t]{0,3}["\']?[\\d#]{1,12}' +
+    '(?![\\d#]|[ \\t]{0,3}(?:exceeded|expired|elapsed|reached|icinde|asildi|doldu|gecti)))';
 
   // Sıra önemli: aynı satırda birden çok aile varsa üstteki (nedeni daha iyi anlatan) kazanır.
   const KURALLAR = [
@@ -431,7 +435,8 @@ const LogFali = (function () {
       'name (?:could not be resolved|or service not known)', 'nodename nor servname', 'unknown ?host',
       'no such host', 'could not find host', 'server not found', '\\bdns (?:error|failure|hatasi|lookup failed)',
       '\\b(?:ad|adi|isim|ismi|adres|adresi|host|hostname|dns)\\b[^\\n]{0,30}coz(?:um|ul)(?:len)?em(?:edi|iyor)',
-      '\\bsunucu bulunamadi', 'ana bilgisayar\\w{0,10} bul(?:un)?am(?:adi|iyor)')],
+      '\\bsunucu bulunamadi', '\\b(?:ip|dns) adresi(?:ni)? bul(?:un)?am(?:adi|iyor)', 'non-existent domain',
+      'ana bilgisayar\\w{0,10} bul(?:un)?am(?:adi|iyor)')],
     ['disk-dolu', kural(
       '\\benospc\\b', 'no space left', '\\bdisk (?:is )?full', '(?:not enough|insufficient) (?:free )?(?:disk )?space',
       '\\bdisk(?:iniz)? (?:dolu|doldu)', 'yetersiz disk',
@@ -452,8 +457,8 @@ const LogFali = (function () {
       'baglanmayi reddet')],
     ['zaman-asimi', kural(
       'timed[ _-]?out', 'timeout(?:error|exception|expired)', 'timeout of # exceeded',
-      '\\b(?:(?:read|connect|connection|gateway|socket|request)_?)?time-?out\\b(?!\\._|["\']?[ \\t]{0,3}[:=][ \\t]{0,3}["\']?\\d| (?:to|of|is|set)\\b)',
-      '(?:zaman|sure) ?asimi(?![ \\t]{0,3}[:=][ \\t]{0,3}\\d)', ...durumKodu('504|408'))],
+      '\\b(?:(?:read|connect|connection|gateway|socket|request)_?)?time-?out\\b(?!\\._| (?:to|of|is|set)\\b)' + AYAR_DEGIL,
+      '(?:zaman|sure) ?asimi' + AYAR_DEGIL, 'context deadline exceeded', ...durumKodu('504|408'))],
     ['yetki-reddi', kural(
       'permission ?denied', '\\bpermissionerror\\b', '\\beacces\\b', '\\beperm\\b', 'operation not permitted',
       'access(?: is)?[ _]?denied', 'access to [^\\n]{1,200} is denied', 'unauthorizedaccess',
