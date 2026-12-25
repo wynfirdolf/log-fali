@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Ağ isteğini tarayıcı düzeyinde de kapatır: "Log bu sayfadan çıkmaz" sözünün kilidi. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Log Falı</title>
+<style>
+:root {
+  color-scheme: light;
+  --musamba: #F7C948;
+  --musamba-golge: #D49F1C;
+  --kagit: #FFFFFF;
+  --murekkep: #2B1710;
+  --murekkep-acik: #6B4A3A;
+  --cini: #1F3FA8;
+  --cini-koyu: #162E7D;
+  --telve: #3A1D10;
+  --uyari: #B3261E;
+  --cizgi: #8A6A55;
+  --tabela: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Segoe UI", sans-serif;
+  --metin: "Avenir Next", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --log: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  color: var(--murekkep);
+  font: 1.0625rem/1.55 var(--metin);
+  background-color: var(--musamba);
+  background-image:
+    linear-gradient(90deg, rgba(255,255,255,.3) 50%, transparent 0),
+    linear-gradient(rgba(255,255,255,.3) 50%, transparent 0);
+  background-size: 56px 56px;
+}
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--cini); outline-offset: 3px; }
+
+.gizli-metin {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---- Masa düzeni ---- */
+.masa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+h1 {
+  font: 800 clamp(3.25rem, 9vw, 6.5rem)/.95 var(--tabela);
+  letter-spacing: -.02em;
+}
+.alt-baslik { margin-top: 8px; font-weight: 600; }
+
+/* ---- Fincan sahnesi ---- */
+.sahne { width: min(100%, 250px); margin: 0 auto; scroll-margin-top: 12px; }
+.sahne svg { display: block; width: 100%; height: auto; }
+.sahne .ust { display: none; } /* .sahne svg kuralını yenmesi için iki sınıf */
+[data-durum="sonuc"] .sahne .yan { display: none; }
+[data-durum="sonuc"] .sahne .ust { display: block; animation: acil .45s ease-out; }
+
+.takim { transform-origin: 200px 175px; }
+.tabak { transform-box: fill-box; transform-origin: center; }
+
+/* Kapalı duruş: animasyonun son karesi ve az hareket tercihindeki tek kare */
+[data-durum="kapali"] .takim, [data-durum="kapaniyor"] .takim { transform: rotate(180deg); }
+[data-durum="kapali"] .tabak, [data-durum="kapaniyor"] .tabak { transform: translateY(-150px) scaleY(-1); }
+[data-durum="kapaniyor"] .tabak { animation: tabak-kapanir .8s ease-in-out; }
+[data-durum="kapaniyor"] .takim { animation: takim-doner .8s .8s cubic-bezier(.5,0,.3,1) backwards; }
+[data-uyari="var"] .takim { animation: tikirda .35s linear; }
+
+@keyframes tabak-kapanir { from { transform: translateY(0) scaleY(1); } }
+@keyframes takim-doner { from { transform: rotate(0deg); } }
+@keyframes tikirda { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes acil { from { opacity: 0; transform: scale(.9); } }
+
+/* ---- Adisyon ---- */
+.adisyon {
+  position: relative;
+  min-width: 0;
+  align-self: center;
+  padding: 20px 18px 22px;
+  background: var(--kagit);
+  overflow-wrap: anywhere;
+}
+.adisyon::after {
+  content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 8px;
+  background: conic-gradient(from -45deg at 50% 100%, var(--kagit) 90deg, transparent 0) 0 0 / 16px 8px repeat-x;
+}
+label { display: block; font: 700 1.625rem/1.2 var(--tabela); }
+.gizlilik { margin: 4px 0 12px; color: var(--murekkep-acik); }
+.gizlilik strong { color: var(--murekkep); }
+textarea {
+  display: block; width: 100%; height: 212px; padding: 8px 12px; resize: vertical;
+  border: 2px solid var(--cizgi); border-radius: 4px;
+  color: var(--murekkep);
+  font: 1rem/28px var(--log);
+  background: repeating-linear-gradient(transparent 0 27px, #E4E9F7 27px 28px) 0 8px local, var(--kagit);
+}
+textarea::placeholder { color: var(--murekkep-acik); opacity: 1; }
+textarea[aria-invalid="true"] { border: 3px solid var(--uyari); }
+.uyari { margin-top: 10px; color: var(--uyari); font-weight: 700; }
+.uyari:empty { margin: 0; } /* display:none yapma, ekran okuyucu duyurusu kaçabilir */
+.dugmeler { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+button {
+  min-height: 48px; padding: 10px 20px;
+  border: 2px solid var(--cini); border-radius: 4px;
+  color: var(--cini); background: var(--kagit);
+  font: 700 1.0625rem/1.3 var(--metin); cursor: pointer;
+}
+button:hover { background: #E4E9F7; }
+.ana { color: #fff; background: var(--cini); }
+.ana:hover { background: var(--cini-koyu); }
+#bak { flex: 1 1 180px; font-size: 1.1875rem; }
+[aria-disabled="true"] { cursor: progress; background: var(--cini-koyu); }
+
+/* ---- Fal sonucu ---- */
+.sonuc h2 { font: 700 1.125rem/1.35 var(--metin); color: var(--murekkep-acik); }
+.fal { margin-top: 8px; font: 700 clamp(1.625rem, 3.2vw, 2.125rem)/1.22 var(--tabela); }
+.gercek { margin: 22px -18px 0; padding: 16px 18px 18px; color: #fff; background: var(--cini); }
+.gercek h3 { font: 700 1.375rem/1.25 var(--tabela); }
+.gercek .aile { margin-top: 6px; font-weight: 700; }
+.gercek .ipucu { margin-top: 2px; }
+.bildirim { min-height: 1.6em; margin-top: 10px; font-weight: 700; }
+
+@media (min-width: 820px) {
+  .masa {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 56px; padding: 56px 32px 72px;
+  }
+  .sahne { width: 100%; max-width: 440px; margin: 0; }
+  .adisyon { grid-column: 2; grid-row: 1 / 3; padding: 32px 32px 34px; }
+  .gercek { margin-inline: -32px; padding-inline: 32px; }
+  textarea { height: 296px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Telve şekilleri: hepsi bu uygulama için çizildi, dış kaynak yok. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="telve-doku" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="3" seed="8" result="gurultu"/>
+      <feDisplacementMap in="SourceGraphic" in2="gurultu" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <clipPath id="fincan-ici"><circle cx="200" cy="170" r="98"/></clipPath>
+
+    <symbol id="telve-yol" viewBox="0 0 120 120"><path d="M18 110C40 80 20 62 48 44C60 36 54 24 56 12M84 110C98 82 62 66 72 46C78 34 68 24 68 12M52 102L54 90M50 76L55 66"/></symbol>
+    <symbol id="telve-ip" viewBox="0 0 120 120"><path d="M8 60C24 40 34 78 48 58L55 47M48 58L57 65M112 60C96 80 86 42 72 62L65 51M72 62L63 72"/></symbol>
+    <symbol id="telve-tabela" viewBox="0 0 120 120"><path d="M56 112V62M24 26H84L104 44L84 62H24Z"/></symbol>
+    <symbol id="telve-kapi" viewBox="0 0 120 120"><path d="M28 110V46C28 8 92 8 92 46V110ZM60 68V86"/><circle cx="60" cy="64" r="6" fill="currentColor"/></symbol>
+    <symbol id="telve-kus" viewBox="0 0 120 120"><path d="M10 52C28 26 50 34 60 62C70 34 92 26 110 52M40 94C46 82 54 84 58 96C62 84 70 82 76 94"/></symbol>
+    <symbol id="telve-yildirim" viewBox="0 0 120 120"><path fill="currentColor" d="M70 10L30 66H56L46 110L92 48H64Z"/></symbol>
+    <symbol id="telve-balik" viewBox="0 0 120 120"><path d="M12 60C32 26 70 28 86 60C70 92 32 94 12 60ZM86 60L110 38V82Z"/><circle cx="37" cy="54" r="2"/></symbol>
+    <symbol id="telve-kup" viewBox="0 0 120 120"><path d="M34 42C10 70 26 110 60 110C94 110 110 70 86 42ZM24 40C38 16 50 32 60 22C70 10 82 30 96 40M14 54V80M107 52V94"/></symbol>
+    <symbol id="telve-halka" viewBox="0 0 120 120"><ellipse cx="60" cy="60" rx="40" ry="36"/></symbol>
+    <symbol id="telve-muhur" viewBox="0 0 120 120"><path d="M42 72L32 110L52 98M78 72L88 110L68 98"/><circle cx="60" cy="44" r="32"/><circle cx="60" cy="44" r="11"/></symbol>
+    <symbol id="telve-leke" viewBox="0 0 120 120"><path fill="currentColor" d="M30 50C20 20 62 14 74 32C104 26 110 62 90 72C96 102 52 108 46 84C18 90 12 62 30 50Z"/></symbol>
+  </defs>
+</svg>
+
+<main class="masa" id="masa" data-durum="bos">
+  <header>
+    <h1>Log Falı</h1>
+    <p class="alt-baslik">Hatayı yapıştır, fincanı kapat, kaderine bak.</p>
+  </header>
+
+  <div class="sahne" id="sahne" aria-hidden="true">
+    <!-- Yandan: dolu ve kapanan fincan -->
+    <svg class="yan" viewBox="0 0 400 340" focusable="false">
+      <ellipse cx="200" cy="264" rx="138" ry="13" fill="#D49F1C"/>
+      <g class="takim">
+        <g class="tabak">
+          <path d="M76 240H324C312 254 270 260 240 260H160C130 260 88 254 76 240Z" fill="#fff" stroke="#1F3FA8" stroke-width="5" stroke-linejoin="round"/>
+        </g>
+        <path d="M272 134C330 122 330 200 252 194" fill="none" stroke="#1F3FA8" stroke-width="22" stroke-linecap="round"/>
+        <path d="M272 134C330 122 330 200 252 194" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+        <path d="M118 112H282C282 176 258 216 236 228V240H164V228C142 216 118 176 118 112Z" fill="#fff" stroke="#1F3FA8" stroke-width="5" stroke-linejoin="round"/>
+        <!-- Çini kuşağı: lale yerine süslü parantez -->
+        <g fill="none" stroke="#1F3FA8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M160 142C150 142 156 158 147 160C156 162 150 178 160 178M172 142C182 142 176 158 185 160C176 162 182 178 172 178"/>
+          <path d="M228 142C218 142 224 158 215 160C224 162 218 178 228 178M240 142C250 142 244 158 253 160C244 162 250 178 240 178"/>
+        </g>
+        <g fill="#B3261E"><circle cx="166" cy="160" r="5"/><circle cx="200" cy="160" r="5"/><circle cx="234" cy="160" r="5"/></g>
+      </g>
+    </svg>
+
+    <!-- Üstten: telvesi okunan fincan -->
+    <svg class="ust" viewBox="0 0 400 340" focusable="false">
+      <circle cx="206" cy="180" r="155" fill="#D49F1C"/>
+      <circle cx="200" cy="170" r="154" fill="#fff" stroke="#1F3FA8" stroke-width="5"/>
+      <circle cx="200" cy="170" r="134" fill="none" stroke="#1F3FA8" stroke-width="9" stroke-dasharray="5 11"/>
+      <rect x="296" y="155" width="50" height="30" rx="13" fill="#fff" stroke="#1F3FA8" stroke-width="5"/>
+      <circle cx="200" cy="170" r="110" fill="#fff" stroke="#1F3FA8" stroke-width="5"/>
+      <g clip-path="url(#fincan-ici)">
+        <circle cx="200" cy="170" r="98" fill="#F6EBDD"/>
+        <g filter="url(#telve-doku)" color="#3A1D10">
+          <circle cx="200" cy="170" r="94" fill="none" stroke="#3A1D10" stroke-width="15"/>
+          <path d="M104 190C120 226 150 238 196 250C246 258 280 226 296 176L310 280H90Z" fill="#3A1D10"/>
+          <use id="telve" href="#telve-yol" x="146" y="102" width="108" height="108" fill="none" stroke="#3A1D10" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <form class="adisyon" id="form" novalidate>
+    <label for="log">Derdini buraya yapıştır</label>
+    <p class="gizlilik" id="gizlilik"><strong>Log bu sayfadan çıkmaz.</strong> Kaydedilmez, bir yere gönderilmez.</p>
+    <textarea id="log" aria-describedby="gizlilik uyari" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Örneğin: Connection timed out"></textarea>
+    <p class="uyari" id="uyari" role="alert"></p>
+    <div class="dugmeler">
+      <button class="ana" id="bak" type="submit">Falıma bak</button>
+      <button id="ornek" type="button">Örnek log koy</button>
+    </div>
+  </form>
+
+  <section class="adisyon sonuc" id="sonuc" aria-labelledby="sonuc-baslik" hidden>
+    <h2 id="sonuc-baslik" tabindex="-1"></h2>
+    <p class="fal" id="fal"></p>
+    <div class="gercek">
+      <h3>Falı bırak, gerçeği söyle</h3>
+      <p class="aile" id="aile"></p>
+      <p class="ipucu" id="ipucu"></p>
+    </div>
+    <div class="dugmeler">
+      <button class="ana" id="kopyala" type="button">Falı kopyala</button>
+      <button id="yeni" type="button">Yeni fal</button>
+    </div>
+    <p class="bildirim" id="bildirim" role="status"></p>
+  </section>
+
+  <p class="gizli-metin" id="duyuru" role="status"></p>
+</main>
+
+<script id="mantik">
+// Saf mantık: sayfaya dokunmaz. log-fali.test.js bu bloğu doğrudan çalıştırır.
+const LogFali = (function () {
+  'use strict';
+
+  const AILELER = [
+    {
+      id: 'zaman-asimi',
+      ad: 'Zaman aşımı',
+      kisaAd: 'zaman aşımı',
+      cizim: 'telve-yol',
+      ornek: 'Error: connect ETIMEDOUT 192.0.2.10:443',
+      fallar: [
+        'Fincanda uzun bir yol görüyorum. Bir istek çıkmış yola, dönmemiş. Üç vakte kadar bekleme, o gelmeyecek.',
+        'Bir haber bekliyorsun, gözün ekranda kalmış. Karşı taraf görmüş mü, görmemiş mi, orası telvede bulanık.',
+        'Burada bir kum saati çıktı, kumu bitmiş. Sen hâlâ dönen yuvarlağa bakıyorsun evladım.'
+      ],
+      gercek: 'Karşı taraf süresi içinde yanıt vermemiş. Servis ayakta mı ya da yavaş mı, arada ağ veya güvenlik duvarı engeli var mı bak; süreyi uzatmayı en sona bırak.'
+    },
+    {
+      id: 'baglanti-reddi',
+      ad: 'Bağlantı reddi',
+      kisaAd: 'bağlantı reddi',
+      cizim: 'telve-ip',
+      ornek: 'Error: connect ECONNREFUSED 127.0.0.1:5432',
+      fallar: [
+        'Birinin ziline basmışsın, içeriden hemen "yokuz" demişler. En azından bekletmemişler.',
+        'Elinde bir tepsi börekle komşuya gitmişsin, kapı yüzüne kapanmış. Belki de yanlış kattasın, numaraya bir bak.',
+        'Telvede kocaman bir "hayır" yazıyor. Hem de düşünmeden söylenmiş.'
+      ],
+      gercek: 'Adrese ulaşılmış ama bağlantı kabul edilmemiş; çoğunlukla o portu dinleyen bir servis yoktur. Servis çalışıyor mu, adres ve port doğru mu bak; bazen güvenlik duvarı da böyle reddeder.'
+    },
+    {
+      id: 'dns',
+      ad: 'DNS / ad çözümleme',
+      kisaAd: 'DNS sorunu',
+      cizim: 'telve-tabela',
+      ornek: 'Error: getaddrinfo ENOTFOUND api.example.com',
+      fallar: [
+        'Bir isim görüyorum, baş harfi belli ama kendisi belli değil. Rehbere sormuşlar, rehber de tanımıyor.',
+        'Mahallede birini arıyorsun, bakkala soruyorsun, bakkal "öyle biri yok" diyor. Ya isim yanlış ya bakkal yeni.',
+        'Harfler dizilmiş, ardında adres yok. Yine DNS çıktı evladım, bu fincanda hep o çıkar.'
+      ],
+      gercek: 'Alan adı bir IP adresine çevrilememiş. Önce adın yazımını kontrol et, sonra nslookup ile sorgula; çözülmüyorsa DNS ayarına, VPN\'e ve internet bağlantısına bak.'
+    },
+    {
+      id: 'yetki-reddi',
+      ad: 'Yetki reddi',
+      kisaAd: 'yetki reddi',
+      cizim: 'telve-kapi',
+      ornek: 'bash: ./deploy.sh: Permission denied',
+      fallar: [
+        'Bir kapı var, önünde duruyorsun. Anahtar sende sanıyorsun ama değil.',
+        'Düğüne gelmişsin, pastayı da görüyorsun, ama listede adın yok. Kapıdaki de hatır gönül dinlemiyor.',
+        'İçinden sudo yazmak geçiyor, görüyorum. Dur, önce kimin evinde olduğuna bir bak.'
+      ],
+      gercek: 'İşlemi yapan hesabın bu dosyaya ya da kaynağa erişimine izin verilmemiş. Hangi hesapla çalıştığına ve izinlere bak, yalnızca gereken izni ver; Windows\'ta dosya başka programda açık, web\'de ise bir güvenlik kuralı seni engelliyor olabilir.'
+    },
+    {
+      id: 'bulunamadi',
+      ad: 'Bulunamadı',
+      kisaAd: 'bulunamadı hatası',
+      cizim: 'telve-kus',
+      ornek: 'Error: ENOENT: no such file or directory, open \'config.json\'',
+      fallar: [
+        'Bir şey kaybetmişsin, "buraya koymuştum" diyorsun. Fincan da baktı, orada değil.',
+        'Çorabın teki gibi bu. Vardı, biliyorsun, ama şimdi yok.',
+        'Haritada bir çarpı görüyorum. Kazmışsın, altından boş bir klasör çıkmış.'
+      ],
+      gercek: 'İstenen dosya ya da adres belirtilen yerde yok. Yolu, büyük-küçük harfi ve programın hangi klasörde çalıştığını kontrol et; web adresiyse sayfa taşınmış ya da silinmiş olabilir.'
+    },
+    {
+      id: 'sunucu-hatasi',
+      ad: 'Sunucu hatası',
+      kisaAd: 'sunucu hatası',
+      cizim: 'telve-yildirim',
+      ornek: 'HTTP/1.1 500 Internal Server Error',
+      fallar: [
+        'Mutfaktan bir tabak sesi geldi. Garson gülümsüyor, "bir şey yok" diyor. Var.',
+        'Uzakta bir makine görüyorum, içi karışık. Sorsan "iyiyim" der, beş yüz kere sorsan beş yüz der.',
+        'Bu sefer kabahat sende olmayabilir, ekran görüntüsünü al, sakla. Ama sunucu da seninse o başka.'
+      ],
+      gercek: 'Hata sunucu tarafında oluşmuş; 502 ve 503\'te sorun aradaki vekil sunucu, bakım ya da aşırı yük de olabilir. Sunucu seninse hatanın saatindeki loglara bak, değilse biraz sonra yeniden dene ve saati vererek sahibine bildir.'
+    },
+    {
+      id: 'bellek',
+      ad: 'Bellek yetersizliği',
+      kisaAd: 'bellek yetersizliği',
+      cizim: 'telve-balik',
+      ornek: 'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory',
+      fallar: [
+        'Aklında çok şey tutuyorsun, hiçbirini bırakmıyorsun. Kırk sekme açık, biri de şarkı çalıyor.',
+        'Bir pazar arabası görüyorum, tepeleme dolu. Sen hâlâ üstüne karpuz koyuyorsun.',
+        'Bir misafir gelmiş, bütün sandalyelere oturmuş. Adını söylemeyeyim, görev yöneticisi biliyor.'
+      ],
+      gercek: 'Program ihtiyaç duyduğu belleği (RAM) alamamış. Hangi işlemin ne kadar kullandığına ve programın bellek sınırına bak; kullanım sürekli artıyorsa bellek sızıntısı olabilir, büyük veriyi de parça parça işle.'
+    },
+    {
+      id: 'disk-dolu',
+      ad: 'Disk dolu',
+      kisaAd: 'dolu disk',
+      cizim: 'telve-kup',
+      ornek: 'Error: ENOSPC: no space left on device, write',
+      fallar: [
+        'İçin dolmuş senin, taşıyorsun.',
+        'Bir dolap görüyorum, kapağı zor kapanıyor. İçinde "yeni_son_gercekten_son.zip" var, hem de üç tane.',
+        'Yakında bir ferahlık var sana. Ama önce indirilenler klasörüyle yüzleşeceksin.'
+      ],
+      gercek: 'Diskte yer kalmamış. Önce büyük log ve geçici dosyalara bak; Linux\'ta yer var görünüyorsa inode\'lar tükenmiş olabilir, df -i ile kontrol et.'
+    },
+    {
+      id: 'null-undefined',
+      ad: 'Null / undefined',
+      kisaAd: 'null/undefined hatası',
+      cizim: 'telve-halka',
+      ornek: 'TypeError: Cannot read properties of undefined (reading \'name\')',
+      fallar: [
+        'Fincanın dibi bomboş. Telve yok, kahve yok, sen yine de fal istemişsin.',
+        'Sana bir hediye paketi geliyor, kurdelesi güzel. İçini açıyorsun, kutu boş.',
+        'Birine güvenmişsin, "o kesin doludur" demişsin. Dolu değilmiş.'
+      ],
+      gercek: 'Kod, değeri olmayan bir şeyin özelliğini ya da metodunu kullanmaya çalışmış. Hatanın gösterdiği satırda hangi değişkenin boş olduğunu bul ve neden boş geldiğine bak; boş kontrolü eklemek tek başına asıl nedeni gizleyebilir.'
+    },
+    {
+      id: 'sertifika',
+      ad: 'Sertifika',
+      kisaAd: 'sertifika sorunu',
+      cizim: 'telve-muhur',
+      ornek: 'curl: (60) SSL certificate problem: certificate has expired',
+      fallar: [
+        'Karşına biri çıkacak, "ben oyum" diyecek. Kimliğine bak, tarihi geçmiş olabilir.',
+        'Mühürlü bir kâğıt görüyorum. Mührü kendi basmış, altına da "güvenilirdir" yazmış.',
+        'Takvimde bir gün yuvarlak içine alınmış, yanında "yenilemeyi unutma" yazıyor. Unutulmuş.'
+      ],
+      gercek: 'Sitenin sertifikası doğrulanamamış: süresi dolmuş, adı uyuşmuyor, zinciri eksik ya da imzalayanı tanınmıyor olabilir. Sertifikanın tarihine ve adına, bir de bilgisayarının saatine bak; doğrulamayı kapatmak çözüm değildir.'
+    }
+  ];
+  const GENEL = {
+    kisaAd: 'tanımadığım bir şey',
+    cizim: 'telve-leke',
+    ornek: 'Beklenmeyen durum: kod 0x2A',
+    fallar: [
+      'Telve karışık çıktı evladım. Bir kuş var, bir de noktalı virgül, ikisi de bir şey demiyor.',
+      'Bunu ben de ilk kez görüyorum. Fincanı çevirdim, yan tuttum, yine anlamadım.',
+      'Yakında bir forum sayfası açacaksın. Senin sorunun aynısı sorulmuş, altında tek cevap: "Çözdüm, teşekkürler."',
+      'Üç vakte kadar biri sana "kapatıp açtın mı" diye soracak. Cevabını şimdiden hazırla.',
+      'Bir satır görüyorum, yukarılarda bir yerde. Herkes en alta bakıyor, o orada el sallıyor.',
+      'Dün çalışıyormuş, bugün çalışmıyormuş. "Hiçbir şeye dokunmadım" diyorsun, fincan gülümsüyor.'
+    ],
+    gercek: 'Bu hatayı tanıyamadım, o yüzden teşhis koymuyorum. Logdaki ilk hata satırını bul, kişisel bilgileri çıkarıp o satırı arat ve hatadan hemen önce neyin değiştiğine bak.'
+  };
+
+  // Kurallar sadelestir() çıktısına uygulanır: küçük harf, Türkçe işaretler yok (ı/İ/I -> i, ş -> s).
+  // sayilariAyikla() süre ve boyutları # yapar; desenlerdeki # odur.
+  // Boşluk ve ara metin payları bilerek sınırlı; uzun logda regex yavaşlamasın.
+  const kural = function (...parcalar) { return new RegExp(parcalar.join('|')); };
+
+  // 404, 500 gibi sayılar yalnızca HTTP durum kodu olduğu anlaşılan yerde sayılır.
+  const durumKodu = function (kodlar) {
+    const k = '(?:' + kodlar + ')';
+    const ayrac = '["\']?[ \\t]{0,3}[:=]?[ \\t]{0,3}["\'(\\[]?';
+    return [
+      '^' + k + '$',
+      '\\bhttp(?:/\\d(?:\\.\\d)?)?(?:[ _-]?(?:status|error|response|code|durum|hatasi|hata|kodu)){0,3}' + ayrac + k + '\\b',
+      '\\b(?:status|(?:status|error|response|durum|hata|yanit)[ _-]?(?:code|kodu))' + ayrac + k + '\\b',
+      '\\b(?:error|hata|hatasi)' + ayrac + k + '(?=[ \\t]{0,3}(?:$|[^\\w \\t]|(?:on|at|for|from|while|when)\\b))',
+      '(?:^|[\\s("\'\\[>])' + k + '\\)?[ \\t:_-]{1,3}(?:error|hatasi)\\b(?! (?:messages?|lines?|logs?|entries))',
+      '\\b(?:get|post|put|patch|delete|head|options) (?:/|https?:)\\S{0,500} ' + k + '\\b'
+    ];
+  };
+
+  // Sıra önemli: aynı satırda birden çok aile varsa üstteki (nedeni daha iyi anlatan) kazanır.
+  const KURALLAR = [
+    ['sertifika', kural(
+      'certificate_verify_failed', 'err_cert_', 'cert_has_expired', 'self_signed_cert', 'unable_to_verify_leaf',
+      'self[- ]signed certificate', 'certificate signed by unknown', 'certpathvalidator', 'pkix path',
+      'certificate[^\\n]{0,60}(?:expired|invalid|not valid|not trusted|untrusted|failed|unknown|mismatch|problem)',
+      'unable to (?:verify|get)[^\\n]{0,30}certificate',
+      'sertifika[^\\n]{0,40}(?:gecersiz|guvenilir degil|guvenilmiyor|suresi (?:dol|gec)|dogrulanam|uyusmuyor|hatasi)',
+      'suresi dol\\w{1,10} (?:bir )?(?:guvenlik )?sertifika')],
+    ['dns', kural(
+      '\\benotfound\\b', '\\beai_(?:again|noname)', '\\bgetaddrinfo\\b', 'nxdomain', 'name_not_resolved', 'dns_probe_',
+      '(?:could(?: not|n\'t)|unable to|cannot|can\'t|failed to) resolve (?:the )?(?:host|proxy)',
+      'failure in name resolution', 'name ?resolution ?(?:failed|failure|error)',
+      'name (?:could not be resolved|or service not known)', 'nodename nor servname', 'unknown ?host',
+      'no such host', 'could not find host', 'server not found', '\\bdns (?:error|failure|hatasi|lookup failed)',
+      '\\b(?:ad|adi|isim|ismi|adres|adresi|host|hostname|dns)\\b[^\\n]{0,30}coz(?:um|ul)(?:len)?em(?:edi|iyor)',
+      '\\bsunucu bulunamadi', 'ana bilgisayar\\w{0,10} bul(?:un)?am(?:adi|iyor)')],
+    ['disk-dolu', kural(
+      '\\benospc\\b', 'no space left', '\\bdisk (?:is )?full', '(?:not enough|insufficient) (?:free )?(?:disk )?space',
+      '\\bdisk(?:iniz)? (?:dolu|doldu)', 'yetersiz disk',
+      '\\b(?:disk|aygit|surucu)\\w{0,10} (?:\\S{1,20} ){0,3}(?:yer|alan) (?:yok|kalmadi)')],
+    ['bellek', kural(
+      'out ?of ?memory', 'oom-?_?kill', 'reached heap limit', '\\bbad_alloc\\b', '\\bmemoryerror\\b', '\\benomem\\b',
+      '(?:cannot|can\'t) allocate memory', 'unable to allocate [\\d#]', 'allowed memory size', 'memory exhausted',
+      '(?:not enough|insufficient) (?:free )?memory',
+      'yeterli bellek (?:yok|kalmadi|bulunm)', 'yetersiz bellek', 'bellek (?:yetersiz|yetmedi|doldu)')],
+    ['null-undefined', kural(
+      'cannot (?:read|set) propert(?:y|ies)[^\\n]{0,100}\\bof (?:null|undefined)', '\\bis (?:null|undefined)\\b',
+      '\\b(?:null|undefined) is not an? (?:object|function)', 'null ?pointer', 'nil pointer', 'nullreference',
+      'object reference not set', '\\bnonetype\\b', 'null object reference', 'used on a null value',
+      '\\) on null\\b', 'nesne basvurusu')],
+    ['baglanti-reddi', kural(
+      'econnrefused', 'connection[ _]?refused', 'refused (?:the |your |our )?connection', 'refused to connect(?! to [\'"])',
+      'actively refused', 'etkin olarak reddet', '\\bbaglanti(?:yi|si|niz)? (?:\\w{1,20} )?red(?:dedil|det|di)',
+      'baglanmayi reddet')],
+    ['zaman-asimi', kural(
+      'timed[ _-]?out', 'timeout(?:error|exception|expired)', 'timeout of # exceeded',
+      '\\b(?:(?:read|connect|connection|gateway|socket|request)_?)?time-?out\\b(?!\\._|["\']?[ \\t]{0,3}[:=][ \\t]{0,3}["\']?\\d| (?:to|of|is|set)\\b)',
+      '(?:zaman|sure) ?asimi(?![ \\t]{0,3}[:=][ \\t]{0,3}\\d)', ...durumKodu('504|408'))],
+    ['yetki-reddi', kural(
+      'permission ?denied', '\\bpermissionerror\\b', '\\beacces\\b', '\\beperm\\b', 'operation not permitted',
+      'access(?: is)?[ _]?denied', 'access to [^\\n]{1,200} is denied', 'unauthorizedaccess',
+      '\\bforbidden\\b', '\\bunauthorized\\b', 'insufficient (?:permission|privilege)',
+      'erisim(?:i|iniz)? (?:engellendi|reddedildi)', 'yetkisiz erisim', '\\b(?:izin|yetki) red(?:dedildi|di)',
+      '\\b(?:izniniz|yetkiniz|izni|yetkisi) (?:yok|bulunmuyor)', ...durumKodu('401|403'))],
+    ['bulunamadi', kural(
+      '\\benoent\\b', 'no such file', 'file_?not_?found',
+      '\\b(?:file|page|path|route|url|resource|directory|document) (?:(?:could|was|is) )?not (?:be )?found',
+      'cannot find (?:the )?(?:file|path|module)', '(?:^|[\\s("\'\\[>])404\\W{0,3}not[ _]found',
+      '\\b(?:dosya|dizin|klasor|yol|sayfa|adres|kaynak)\\w{0,10} (?:\\S{1,60} ){0,2}bul(?:un)?am(?:adi|iyor)',
+      'boyle bir dosya', ...durumKodu('404'))],
+    ['sunucu-hatasi', kural(
+      'internal ?server ?error', 'bad gateway', 'service (?:temporarily )?unavailable', 'server error \\(500',
+      'sunucu hatasi', 'sunucuda (?:\\S{1,30} ){0,3}hata', ...durumKodu('500|502|503'))]
+  ];
+
+  // JavaScript'in i bayrağı İ/i ve I/ı çiftlerini eşlemez; bu yüzden metni önce sadeleştiriyoruz.
+  function sadelestir(metin) {
+    return metin.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/ı/g, 'i').replace(/[‘’]/g, "'").replace(/\r\n?/g, '\n').trim();
+  }
+
+  // Satır/port numarası, süre ve adetleri siler; durum kodu sanılmasınlar.
+  function sayilariAyikla(metin) {
+    return metin
+      .replace(/\b(?:lines?|ln|satir|port|col|column|sutun|pid)[ \t]{0,3}(?:number|no|numarasi)?[ \t]{0,3}[:=#]?[ \t]{0,3}\d{1,12}\b/g, '#')
+      .replace(/\b\d{1,12}\.?[ \t]?(?:satir|sutun)/g, '#')
+      .replace(/\b\d{1,12}(?:[.,]\d{1,12})?[ \t]?(?:ms|msec|millis|milliseconds?|milisaniye|s|secs?|seconds?|sn|saniye|dk|dakika|minutes?|[kmg]i?b|bytes?|bayt|rows?|items|files|records?|requests|times|kayit|adet|kez|kere|istek)\b/g, '#');
+  }
+
+  function satirNo(metin, konum) {
+    let no = 0;
+    for (let i = metin.indexOf('\n'); i !== -1 && i < konum; i = metin.indexOf('\n', i + 1)) no++;
+    return no;
+  }
+
+  // Çok uzun logda yalnızca baş ve son taranır; ortadaki hata kaçabilir.
+  const SINIR = 1000000;
+
+  // Birden çok hata varsa: en üstteki satır kazanır, aynı satırda KURALLAR sırası geçerlidir.
+  function aileBul(metin) {
+    if (metin.length > SINIR * 2) metin = metin.slice(0, SINIR) + '\n' + metin.slice(-SINIR);
+    const sade = sayilariAyikla(sadelestir(metin));
+    let enIyi = null, enUstSatir = Infinity;
+    for (const [id, desen] of KURALLAR) {
+      const konum = sade.search(desen);
+      if (konum === -1) continue;
+      // Desen satır sonuyla başlayabilir (\s); asıl eşleşme sonraki satırdadır.
+      const satir = satirNo(sade, sade[konum] === '\n' ? konum + 1 : konum);
+      if (satir < enUstSatir) { enUstSatir = satir; enIyi = id; }
+    }
+    return enIyi;
+  }
+
+  // FNV-1a: aynı metin hep aynı sayıyı, dolayısıyla aynı falı verir.
+  function sabitSayi(metin) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < metin.length; i++) h = Math.imul(h ^ metin.charCodeAt(i), 0x01000193);
+    return h >>> 0;
+  }
+
+  // Dönen nesnede logun kendisi hiç yer almaz. Boş metinde null döner.
+  function falBak(metin) {
+    const temiz = metin.replace(/\r\n?/g, '\n').trim();
+    if (!temiz) return null;
+    const id = aileBul(temiz);
+    const kaynak = AILELER.find(function (a) { return a.id === id; }) || GENEL;
+    return {
+      id: id, ad: kaynak.ad, baslik: 'Fincanında ' + kaynak.kisaAd + ' var', cizim: kaynak.cizim,
+      fal: kaynak.fallar[sabitSayi(temiz) % kaynak.fallar.length], gercek: kaynak.gercek
+    };
+  }
+
+  function gercekMetni(f) { return 'Falı bırak, gerçeği söyle: ' + (f.ad ? f.ad + '. ' : '') + f.gercek; }
+  function kopyaMetni(f) { return 'Log Falı: ' + f.fal + '\n\n' + gercekMetni(f); }
+
+  const ORNEKLER = AILELER.concat(GENEL).map(function (a) { return a.ornek; });
+  return { AILELER, GENEL, ORNEKLER, falBak, gercekMetni, kopyaMetni };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var masa = $('masa'), form = $('form'), sonuc = $('sonuc'), log = $('log');
+  var zamanlayici = 0;
+  var sonFal = null;
+
+  var ornekSirasi = 0;
+
+  function mesgul(evet) {
+    log.readOnly = evet;
+    $('bak').textContent = evet ? 'Fincan soğuyor…' : 'Falıma bak';
+    if (evet) $('bak').setAttribute('aria-disabled', 'true');
+    else $('bak').removeAttribute('aria-disabled');
+  }
+  function uyariSil() {
+    $('uyari').textContent = '';
+    log.removeAttribute('aria-invalid');
+    masa.removeAttribute('data-uyari');
+  }
+  function bosDurum() {
+    clearTimeout(zamanlayici);
+    uyariSil(); mesgul(false);
+    $('duyuru').textContent = ''; $('bildirim').textContent = '';
+    sonFal = null;
+    masa.dataset.durum = 'bos';
+    sonuc.hidden = true; form.hidden = false;
+  }
+  function uyar() {
+    uyariSil();
+    void masa.offsetWidth; // tıkırdama art arda basınca da oynasın
+    masa.dataset.uyari = 'var';
+    log.setAttribute('aria-invalid', 'true');
+    $('uyari').textContent = 'Boş fincana fal bakılmaz. Önce bir hata mesajı yapıştır.';
+    log.focus();
+  }
+  function kapat(sonra) {
+    var azHareket = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    uyariSil(); mesgul(true);
+    masa.dataset.durum = azHareket ? 'kapali' : 'kapaniyor';
+    $('duyuru').textContent = 'Fincan kapandı, falına bakılıyor.';
+    $('sahne').scrollIntoView({ block: 'nearest', behavior: azHareket ? 'auto' : 'smooth' });
+    zamanlayici = setTimeout(sonra, azHareket ? 500 : 2400);
+  }
+  function sonucGoster(f) {
+    clearTimeout(zamanlayici);
+    uyariSil(); mesgul(false);
+    sonFal = f;
+    // Yalnızca textContent: yapıştırılan log sayfaya hiç basılmaz.
+    $('sonuc-baslik').textContent = f.baslik;
+    $('fal').textContent = f.fal;
+    $('aile').textContent = f.ad || '';
+    $('aile').hidden = !f.ad;
+    $('ipucu').textContent = f.gercek;
+    $('bildirim').textContent = '';
+    $('telve').setAttribute('href', '#' + f.cizim);
+    form.hidden = true; sonuc.hidden = false;
+    masa.dataset.durum = 'sonuc';
+    $('sonuc-baslik').focus({ preventScroll: true });
+    $('duyuru').textContent = f.fal + ' ' + LogFali.gercekMetni(f);
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if ($('bak').getAttribute('aria-disabled')) return;
+    var f = LogFali.falBak(log.value);
+    if (!f) return uyar();
+    kapat(function () { sonucGoster(f); });
+  });
+  log.addEventListener('input', uyariSil);
+  $('ornek').addEventListener('click', function () {
+    if (log.readOnly) return;
+    log.value = LogFali.ORNEKLER[ornekSirasi++ % LogFali.ORNEKLER.length];
+    uyariSil();
+  });
+  $('yeni').addEventListener('click', function () {
+    log.value = '';
+    bosDurum();
+    log.focus();
+  });
+
+  function bildir(tamam) {
+    $('bildirim').textContent = tamam
+      ? '✓ Kopyalandı. İçinde logun yok, yalnızca falın var.'
+      : 'Kopyalanamadı. Falı elle seçip kopyalayabilirsin.';
+  }
+  function eskiYolKopya(metin) {
+    var t = document.createElement('textarea'), tamam = false;
+    t.value = metin; t.readOnly = true; t.className = 'gizli-metin';
+    document.body.appendChild(t); t.select();
+    try { tamam = document.execCommand('copy'); } catch (hata) { tamam = false; }
+    t.remove(); $('kopyala').focus({ preventScroll: true });
+    return tamam;
+  }
+  $('kopyala').addEventListener('click', function () {
+    var metin = LogFali.kopyaMetni(sonFal);
+    $('bildirim').textContent = '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(metin).then(
+        function () { bildir(true); },
+        function () { bildir(eskiYolKopya(metin)); });
+    } else bildir(eskiYolKopya(metin));
+  });
+})();
+</script>
+</body>
+</html>
